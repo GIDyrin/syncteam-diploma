@@ -124,8 +124,3 @@ make help            # полный список
 - **Автомиграции.** Каждый `entrypoint.sh` ждёт Postgres и накатывает `alembic upgrade head` перед стартом приложения — клонируешь репозиторий и сразу `docker compose up`.
 - **Default workflow.** При создании группы `task_service` слушает событие `group.created` из RMQ и создаёт дефолтный набор статусов (К выполнению → В работе → На проверке → Готово) и переходов между ними.
 - **Кэширование cross-service запросов.** `task_service` и `calendar_service` кэшируют ответы `GET /groups/{id}` в Redis (TTL 60s + точечная инвалидация по `group.ownership_transferred` / `group.member_added`).
-- **Graceful degradation.** Если `notification_service` упал — остальные сервисы работают; события копятся в RMQ-очереди и обработаются после восстановления.
-
-## Автор
-
-Дырин Г.И., курсовой проект по дисциплине «Программная инженерия», ИЭС МГУ им. Н.П. Огарёва, 2026.
