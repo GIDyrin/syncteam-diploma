@@ -1,0 +1,24 @@
+# Web framework
+fastapi==0.115.0
+uvicorn[standard]==0.32.0
+
+# Validation / settings
+pydantic[email]==2.9.2
+pydantic-settings==2.5.2
+
+# Auth (общий JWT с user_service)
+python-jose[cryptography]==3.3.0
+
+# Cache + Messaging
+redis==5.1.1
+aio-pika==9.4.3
+
+# HTTP (на будущее: cross-service вызовы при необходимости)
+httpx==0.27.2
+
+# Email
+aiosmtplib==3.0.2
+jinja2==3.1.4
+
+# Server-Sent Events (real-time notifications для фронта)
+sse-starlette==2.1.3

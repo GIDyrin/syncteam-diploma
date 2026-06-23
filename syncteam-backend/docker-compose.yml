@@ -1,0 +1,250 @@
+name: syncteam
+
+services:
+  # ==================== API Gateway ====================
+  gateway:
+    image: nginx:1.27-alpine
+    container_name: syncteam-gateway
+    ports:
+      - "${GATEWAY_PORT:-8080}:80"
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./gateway/proxy_params.conf:/etc/nginx/proxy_params.conf:ro
+    # Раньше тут был extra_hosts с host-gateway, чтобы nginx мог
+    # достучаться до npm run dev на хосте. Теперь фронт — обычный
+    # контейнер `web` в этой же сети, host-gateway не нужен.
+    depends_on:
+      - user_service
+      - task_service
+      - calendar_service
+      - notification_service
+      - web
+    networks:
+      - syncteam-net
+    restart: unless-stopped
+
+  # ==================== Frontend (Next.js) ====================
+  # Production-сборка через multi-stage Dockerfile (см. ./Dockerfile
+  # в директории syncteam-web). Путь к фронту настраивается через
+  # переменную WEB_CONTEXT в .env (по умолчанию ../syncteam-web —
+  # ожидаем что фронт лежит рядом с этим compose'ом). Если фронт в
+  # другом месте — пропиши абсолютный или относительный путь.
+  web:
+    build:
+      context: ${WEB_CONTEXT:-../syncteam-web}
+      dockerfile: Dockerfile
+      args:
+        # Передаём в build-этап — попадает в JS-bundle.
+        # Дефолт пусто = «тот же origin что страница» = ходим через gateway.
+        NEXT_PUBLIC_API_BASE_URL: "${NEXT_PUBLIC_API_BASE_URL:-}"
+    container_name: syncteam-web
+    environment:
+      NODE_ENV: production
+    expose:
+      - "3000"
+    networks:
+      - syncteam-net
+    restart: unless-stopped
+
+  # ==================== Microservices ====================
+  user_service:
+    build: ./services/user_service
+    container_name: syncteam-user-service
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@user_db:5432/${USER_DB_NAME}
+      REDIS_URL: redis://redis:6379/0
+      RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672/
+    depends_on:
+      user_db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    volumes:
+      - ./services/user_service/app:/app/app
+      - ./services/user_service/alembic:/app/alembic
+      - avatars_data:/app/avatars
+    networks:
+      - syncteam-net
+    restart: unless-stopped
+
+  task_service:
+    build: ./services/task_service
+    container_name: syncteam-task-service
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@task_db:5432/${TASK_DB_NAME}
+      REDIS_URL: redis://redis:6379/1
+      RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672/
+      USER_SERVICE_URL: http://user_service:8000
+    depends_on:
+      task_db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    volumes:
+      - ./services/task_service/app:/app/app
+      - ./services/task_service/alembic:/app/alembic
+      - task_attachments_data:/app/attachments
+    networks:
+      - syncteam-net
+    restart: unless-stopped
+
+  calendar_service:
+    build: ./services/calendar_service
+    container_name: syncteam-calendar-service
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@calendar_db:5432/${CALENDAR_DB_NAME}
+      REDIS_URL: redis://redis:6379/2
+      RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672/
+      USER_SERVICE_URL: http://user_service:8000
+      TASK_SERVICE_URL: http://task_service:8000
+    depends_on:
+      calendar_db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    volumes:
+      - ./services/calendar_service/app:/app/app
+      - ./services/calendar_service/alembic:/app/alembic
+    networks:
+      - syncteam-net
+    restart: unless-stopped
+
+  notification_service:
+    build: ./services/notification_service
+    container_name: syncteam-notification-service
+    env_file: .env
+    environment:
+      REDIS_URL: redis://redis:6379/3
+      RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672/
+    depends_on:
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    volumes:
+      - ./services/notification_service/app:/app/app
+    networks:
+      - syncteam-net
+    restart: unless-stopped
+
+  # ==================== Databases (изолированные per service) ====================
+  user_db:
+    image: postgres:16-alpine
+    container_name: syncteam-user-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${USER_DB_NAME}
+    volumes:
+      - user_db_data:/var/lib/postgresql/data
+    networks:
+      - syncteam-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${USER_DB_NAME}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  task_db:
+    image: postgres:16-alpine
+    container_name: syncteam-task-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${TASK_DB_NAME}
+    volumes:
+      - task_db_data:/var/lib/postgresql/data
+    networks:
+      - syncteam-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${TASK_DB_NAME}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  calendar_db:
+    image: postgres:16-alpine
+    container_name: syncteam-calendar-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${CALENDAR_DB_NAME}
+    volumes:
+      - calendar_db_data:/var/lib/postgresql/data
+    networks:
+      - syncteam-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${CALENDAR_DB_NAME}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # ==================== Shared infrastructure ====================
+  redis:
+    image: redis:7-alpine
+    container_name: syncteam-redis
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    networks:
+      - syncteam-net
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: syncteam-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    ports:
+      - "${RABBITMQ_MGMT_PORT:-15672}:15672"  # web UI
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - syncteam-net
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+    restart: unless-stopped
+
+  # ==================== MailHog (опциональный SMTP для разработки) ====================
+  # Поднимается только при docker compose --profile mail up
+  # Web UI: http://localhost:8025
+  # SMTP:   mailhog:1025 (внутри сети) или localhost:1025 (с хоста)
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    container_name: syncteam-mailhog
+    profiles: ["mail"]
+    ports:
+      - "${MAILHOG_SMTP_PORT:-1025}:1025"
+      - "${MAILHOG_UI_PORT:-8025}:8025"
+    networks:
+      - syncteam-net
+    restart: unless-stopped
+
+networks:
+  syncteam-net:
+    driver: bridge
+
+volumes:
+  user_db_data:
+  task_db_data:
+  calendar_db_data:
+  redis_data:
+  rabbitmq_data:
+  avatars_data:
+  task_attachments_data:

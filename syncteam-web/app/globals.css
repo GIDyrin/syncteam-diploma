@@ -1,0 +1,262 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * SyncTeam — design tokens.
+ *
+ * Эстетика: typewriter + industrial.
+ * Палитра: тёплый охровый бумажный, чернильный тёплый чёрный для текста,
+ * терракота как единственный акцент. Текст имеет высокий контраст —
+ * не пастельный, а почти-чёрный с тёплым подтоном.
+ */
+@layer base {
+  :root {
+    /* Холст — тёплая бумага. Используется в hero-панели, отдельных
+       тёмных «обложках», везде где важна атмосфера. */
+    --background: 38 38% 94%;           /* #F0E8D9 */
+    --foreground: 25 22% 8%;            /* #1A140E — глубже для контраста */
+
+    /* Canvas — «лист бумаги»: для основной рабочей области (формы,
+       dashboard, календарь). Белый с лёгким тёплым подтоном, чтобы
+       не казался стерильным, но обеспечивал максимальную читаемость
+       мелкого текста и таблиц. Это рабочая поверхность. */
+    --canvas: 40 30% 99%;               /* #FDFCF9 */
+    --canvas-foreground: 25 22% 8%;
+
+    /* Поверхности (карточки) — чуть светлее холста, не белые */
+    --card: 40 42% 96%;                 /* #F5EFE2 */
+    --card-foreground: 25 22% 8%;
+
+    /* Поля ввода: явная видимая рамка */
+    --input: 28 18% 62%;                /* #A89B82 — заметнее на фоне */
+    --border: 28 18% 62%;
+    --ring: 14 70% 42%;                 /* терракота для фокуса */
+
+    /* Primary — чернильный, для основных кнопок */
+    --primary: 25 22% 8%;
+    --primary-foreground: 38 38% 94%;
+
+    /* Secondary — мягкий тон между фоном и input'ом */
+    --secondary: 34 24% 84%;            /* #D8CCB4 */
+    --secondary-foreground: 25 22% 8%;
+
+    /* Muted-foreground — для вспомогательного текста.
+       Поднял с 32% до 22% lightness — теперь контраст ~7:1, читается уверенно. */
+    --muted: 34 24% 84%;
+    --muted-foreground: 25 14% 22%;     /* #3D362C — серьёзно темнее */
+
+    /* Accent — для hover/highlight (НЕ для основных CTA) */
+    --accent: 34 24% 84%;
+    --accent-foreground: 25 22% 8%;
+
+    /* Destructive — насыщенный кирпичный */
+    --destructive: 4 64% 40%;
+    --destructive-foreground: 38 38% 94%;
+
+    /* Бренд: тёплая терракота */
+    --terracotta: 14 70% 42%;           /* #BA4220 */
+    --terracotta-ink: 14 74% 26%;       /* #731F11 */
+
+    /* Радиус минимальный — industrial style любит прямые углы.
+       Где-то применяем 0 (карточки-«листы»), где-то 4px (input'ы) */
+    --radius: 0.25rem;
+  }
+
+  .dark {
+    /* Dark пока не используем активно, но оставляем рабочим */
+    --background: 25 12% 9%;
+    --foreground: 38 30% 90%;
+    --card: 25 12% 12%;
+    --card-foreground: 38 30% 90%;
+    --input: 25 8% 28%;
+    --border: 25 8% 28%;
+    --ring: 14 68% 52%;
+    --primary: 38 30% 90%;
+    --primary-foreground: 25 12% 9%;
+    --secondary: 25 8% 18%;
+    --secondary-foreground: 38 30% 90%;
+    --muted: 25 8% 18%;
+    --muted-foreground: 25 8% 65%;
+    --accent: 25 8% 18%;
+    --accent-foreground: 38 30% 90%;
+    --destructive: 4 62% 52%;
+    --destructive-foreground: 38 30% 90%;
+    --terracotta: 14 72% 56%;
+    --terracotta-ink: 14 80% 78%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    /*
+     * Базовый rem поднят с дефолтных 16px до 17px и умножается на
+     * пользовательский --text-scale (см. lib/stores/text-scale.ts).
+     * 1.0 = normal (~17px), 1.12 = large (~19px), 1.25 = xl (~21px).
+     * Все text-* классы Tailwind масштабируются пропорционально.
+     */
+    font-size: calc(17px * var(--text-scale, 1));
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans;
+  }
+
+  /* Аккуратный фокус — без синего системного outline */
+  *:focus-visible {
+    @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
+  }
+
+  /* Селекшен в брендовом цвете */
+  ::selection {
+    background: hsl(var(--terracotta) / 0.3);
+    color: hsl(var(--terracotta-ink));
+  }
+}
+
+@layer utilities {
+  /*
+   * Технический grid фона — как миллиметровка / бланк / чертёжная бумага.
+   * Тонкие линии, чуть толще раз в 5 — это создаёт «major/minor»-сетку
+   * как на инженерной разлинованной бумаге. Подходит к календарной теме.
+   */
+  /*
+   * Технический grid фона — как миллиметровка / бланк / чертёжная бумага.
+   * Тонкие линии, чуть толще раз в 5 — это создаёт «major/minor»-сетку
+   * как на инженерной разлинованной бумаге. Подходит к календарной теме.
+   *
+   * Использует --canvas (почти белый с тёплым подтоном) как фон, чтобы
+   * текст и таблицы читались максимально чётко.
+   */
+  .bg-graph-paper {
+    background-color: hsl(var(--canvas));
+    background-image:
+      /* major lines — каждые 80px */
+      linear-gradient(
+        to right,
+        hsl(var(--foreground) / 0.06) 1px,
+        transparent 1px
+      ),
+      linear-gradient(
+        to bottom,
+        hsl(var(--foreground) / 0.06) 1px,
+        transparent 1px
+      ),
+      /* minor lines — каждые 16px */
+      linear-gradient(
+        to right,
+        hsl(var(--foreground) / 0.025) 1px,
+        transparent 1px
+      ),
+      linear-gradient(
+        to bottom,
+        hsl(var(--foreground) / 0.025) 1px,
+        transparent 1px
+      );
+    background-size:
+      80px 80px,
+      80px 80px,
+      16px 16px,
+      16px 16px;
+  }
+
+  /*
+   * Альтернативный фон: только горизонтальные линии — как разлиновка
+   * пишущей машинки / тетрадного листа. Используется в hero-панели.
+   */
+  .bg-typewriter-rule {
+    background-image: linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent calc(1.6em - 1px),
+      hsl(var(--background) / 0.08) calc(1.6em - 1px),
+      hsl(var(--background) / 0.08) 1.6em
+    );
+    background-size: 100% 1.6em;
+  }
+
+  /* Тонкая горизонтальная линия — для разделителей */
+  .hairline {
+    @apply border-t border-foreground/15;
+  }
+
+  /* Жирный технический разделитель — двойная линия как в old-school бланках */
+  .double-rule {
+    border-top: 1px solid hsl(var(--foreground) / 0.4);
+    border-bottom: 1px solid hsl(var(--foreground) / 0.4);
+    height: 4px;
+    background: transparent;
+  }
+
+  /*
+   * Register marks — маленькие угловые засечки как на типографских
+   * приводных метках. Используем по углам hero-панели как декор.
+   */
+  .corner-mark {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    border-color: currentColor;
+  }
+  .corner-mark--tl {
+    border-top: 1.5px solid;
+    border-left: 1.5px solid;
+  }
+  .corner-mark--tr {
+    border-top: 1.5px solid;
+    border-right: 1.5px solid;
+  }
+  .corner-mark--bl {
+    border-bottom: 1.5px solid;
+    border-left: 1.5px solid;
+  }
+  .corner-mark--br {
+    border-bottom: 1.5px solid;
+    border-right: 1.5px solid;
+  }
+
+  /*
+   * Tabular numbers — для всех чисел в UI (id, версии, координаты).
+   * Сохраняет ширину цифр стабильной — нужно для таблиц и счётчиков.
+   */
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /*
+   * Видимый скроллбар для горизонтально-скроллящихся областей (Kanban-доска).
+   * macOS прячет скроллбар по умолчанию, на Windows он узкий — для большой
+   * полосы со множеством колонок нужно явное визуальное напоминание про
+   * возможность скрола. Цвет в палитре проекта.
+   *
+   * NB: WebKit-pseudo-class работает в Chrome/Safari/Edge; в Firefox идёт
+   * fallback через scrollbar-width/scrollbar-color (более грубый, но рабочий).
+   */
+  .scrollbar-h {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--foreground) / 0.25) transparent;
+  }
+  .scrollbar-h::-webkit-scrollbar {
+    height: 12px;
+  }
+  .scrollbar-h::-webkit-scrollbar-track {
+    background: hsl(var(--foreground) / 0.04);
+    border-radius: 4px;
+  }
+  .scrollbar-h::-webkit-scrollbar-thumb {
+    background: hsl(var(--foreground) / 0.25);
+    border-radius: 4px;
+    border: 3px solid transparent;
+    background-clip: content-box;
+    min-width: 40px;
+  }
+  .scrollbar-h::-webkit-scrollbar-thumb:hover {
+    background: hsl(var(--foreground) / 0.4);
+    background-clip: content-box;
+  }
+}

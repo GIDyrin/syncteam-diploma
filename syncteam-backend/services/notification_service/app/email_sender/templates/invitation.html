@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #111;">
+  <h2 style="margin: 0 0 16px;">Приглашение в группу «{{ group_name }}»</h2>
+  <p>Здравствуйте!</p>
+  <p>
+    {{ invited_by_name|default('Кто-то', true) }} пригласил(а) вас в группу
+    <strong>«{{ group_name }}»</strong> на платформе SyncTeam.
+  </p>
+  <p style="margin: 24px 0;">
+    <a href="{{ invitation_link }}"
+       style="display: inline-block; padding: 12px 20px; background: #2563eb; color: #fff; text-decoration: none; border-radius: 6px;">
+      Открыть приглашение
+    </a>
+  </p>
+  <p style="color: #666; font-size: 14px;">
+    Или скопируйте ссылку:<br>
+    <code>{{ invitation_link }}</code>
+  </p>
+  <p style="color: #666; font-size: 14px;">
+    Приглашение действует до {{ expires_at }}.
+    Если вы не ожидали это письмо — просто проигнорируйте его.
+  </p>
+  <hr style="border: 0; border-top: 1px solid #eee; margin: 24px 0;">
+  <p style="color: #999; font-size: 12px;">SyncTeam</p>
+</body>
+</html>

@@ -1,0 +1,14 @@
+# Принудительно LF для shell-скриптов, которые попадают в Docker-контейнеры.
+# На Windows git может конвертировать в CRLF при checkout — внутри Linux
+# контейнера такие скрипты не запустятся ("bad interpreter: sh\r").
+# Этот файл блокирует автоконверсию для критичных типов файлов.
+*.sh text eol=lf
+Dockerfile text eol=lf
+*.dockerfile text eol=lf
+docker-compose.yml text eol=lf
+
+# Python и YAML тоже желательно держать в LF — иначе ловишь странные
+# подсчёты строк и diff-шум при смешивании форматов в команде.
+*.py text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf

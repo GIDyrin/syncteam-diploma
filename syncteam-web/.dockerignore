@@ -1,0 +1,35 @@
+# Без этого файла `COPY . .` в builder-стейдже затащит node_modules
+# с хоста (если они там есть), что: (а) ломает архитектурную совместимость
+# (хостовские модули могут быть скомпилированы под другую libc), (б) удваивает
+# время copy в разы. Также чистим build-артефакты, IDE, git.
+
+# Зависимости — пересобираются в deps-стейдже
+node_modules
+.npm
+
+# Next.js build output
+.next
+out
+
+# Логи
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Editor / OS
+.vscode
+.idea
+.DS_Store
+Thumbs.db
+*.swp
+
+# Git и CI
+.git
+.gitignore
+.github
+
+# Тесты и доки — не нужны в образе
+coverage
+*.md
+README.md
